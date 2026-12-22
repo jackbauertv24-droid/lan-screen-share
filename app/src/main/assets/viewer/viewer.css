@@ -1,0 +1,23 @@
+:root { color-scheme: dark; font-family: system-ui, sans-serif; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #0b0f14; color: #e8eef7; }
+main { max-width: 440px; margin: 0 auto; padding: 12vh 20px 20px; }
+h1 { font-size: 26px; }
+#message { color: #a9b8c9; line-height: 1.6; }
+#pin { font-size: 56px; font-weight: 700; letter-spacing: 8px; margin: 8px 0 24px; }
+#pin:empty { display: none; }
+label { display: block; margin-bottom: 6px; }
+input { width: 100%; padding: 14px; border: 1px solid #3a4858; border-radius: 10px; background: #121922;
+  color: inherit; font-size: 20px; letter-spacing: 3px; text-transform: uppercase; }
+button { padding: 12px 18px; border: 0; border-radius: 10px; background: #2566d8; color: #fff;
+  font-size: 15px; cursor: pointer; }
+#connect { width: 100%; margin-top: 14px; }
+#cancel { display: none; }
+#stage { display: none; position: fixed; inset: 0; background: #000; }
+#stage video { width: 100%; height: 100%; object-fit: contain; }
+#stage nav { position: absolute; top: 12px; right: 12px; display: flex; gap: 8px; opacity: .35; }
+#stage nav:hover, #stage nav:focus-within { opacity: 1; }
+body[data-state="waiting"] form { display: none; }
+body[data-state="waiting"] #cancel { display: inline-block; }
+body[data-state="playing"] main { display: none; }
+body[data-state="playing"] #stage { display: block; }

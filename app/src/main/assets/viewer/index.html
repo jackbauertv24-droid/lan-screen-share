@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LAN Screen Share</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="viewer.css">
+</head>
+<body data-state="form">
+  <main>
+    <h1>LAN Screen Share</h1>
+    <p id="message" role="status">Enter the code after the # in the link shown on the phone.</p>
+    <p id="pin"></p>
+    <form id="form">
+      <label for="code">Share code</label>
+      <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8" required>
+      <button id="connect">Connect</button>
+    </form>
+    <button id="cancel" type="button">Cancel</button>
+  </main>
+  <section id="stage">
+    <video id="video" autoplay playsinline muted></video>
+    <nav>
+      <button id="play" type="button" hidden>Play</button>
+      <button id="fullscreen" type="button">Fullscreen</button>
+      <button id="leave" type="button">Stop watching</button>
+    </nav>
+  </section>
+  <script src="viewer.js"></script>
+</body>
+</html>
