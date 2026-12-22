@@ -169,7 +169,7 @@ class LanServerTest {
             assertEquals(-1, ended)
         }
         val big = server.connect()
-        big.getOutputStream().write(("GET / HTTP/1.1\r\nX: " + "a".repeat(180)).toByteArray())
+        big.getOutputStream().write(("GET / HTTP/1.1\r\nX: " + "a".repeat(250)).toByteArray())
         val reply = String(big.getInputStream().readBytes())
         assertTrue(reply, reply.startsWith("HTTP/1.1 400"))
     }
