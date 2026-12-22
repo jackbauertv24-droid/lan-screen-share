@@ -69,6 +69,7 @@ class ShareSession(
         }
         // Polling rather than NetworkCallback: hotspot changes are not reported to callbacks.
         worker.scheduleWithFixedDelay(::followNetwork, 0, NETWORK_POLL_SECONDS, TimeUnit.SECONDS)
+        worker.scheduleWithFixedDelay(streamer::repeatFrame, 1, 1, TimeUnit.SECONDS)
     }
 
     fun approve(id: String) = worker.execute { hub.approve(id) }

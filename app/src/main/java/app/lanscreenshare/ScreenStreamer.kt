@@ -5,6 +5,7 @@ import android.content.Intent
 import android.media.projection.MediaProjection
 import android.util.Log
 import app.lanscreenshare.signal.ViewerHub.Candidate
+import org.webrtc.CapturerObserver
 import org.webrtc.DataChannel
 import org.webrtc.DefaultVideoDecoderFactory
 import org.webrtc.DefaultVideoEncoderFactory
@@ -19,6 +20,7 @@ import org.webrtc.ScreenCapturerAndroid
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoFrame
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import java.util.concurrent.Executor
@@ -81,22 +83,25 @@ class ScreenStreamer(
             override fun onCapturedContentResize(width: Int, height: Int) =
                 events.onContentResized(width, height)
         }).also { this.capturer = it }
-        capturer.initialize(textures, context, source.capturerObserver)
+        capturer.initialize(textures, context, RestampingObserver(source.capturerObserver))
         capturer.startCapture(size.width, size.height, FRAME_RATE)
     }
 
     fun resize(newSize: CaptureSize) {
         if (released || newSize == size) return
         size = newSize
-        refreshCapture()
+        capturer?.changeCaptureFormat(size.width, size.height, FRAME_RATE)
     }
 
     /**
-     * Re-attaches the virtual display, which makes Android draw a frame even if the screen is
-     * static. Without that a new viewer would see black until something moves.
+     * Sends the latest picture again. Android only delivers frames when the screen changes, so
+     * on a static screen a new viewer would otherwise get no picture. Called regularly while
+     * someone watches, because a single frame can be lost while the connection starts up.
      */
-    private fun refreshCapture() {
-        capturer?.changeCaptureFormat(size.width, size.height, FRAME_RATE)
+    fun repeatFrame() {
+        if (released || peers.isEmpty()) return
+        // Before the first real frame there is only an empty texture to send.
+        if ((capturer?.numCapturedFrames ?: 0) > 0) textures?.forceFrame()
     }
 
     /** @param lanAddress the only local address offered, so mobile or VPN addresses never leak. */
@@ -177,6 +182,15 @@ class ScreenStreamer(
 
     private fun onPeer(id: String, action: (Peer) -> Unit) = executor.execute { peers[id]?.let(action) }
 
+    /** A repeated frame keeps its old capture time, which would upset the receiver's timing. */
+    private class RestampingObserver(private val target: CapturerObserver) : CapturerObserver {
+        override fun onCapturerStarted(success: Boolean) = target.onCapturerStarted(success)
+        override fun onCapturerStopped() = target.onCapturerStopped()
+        // Shares the buffer without retaining it: the caller still releases the original frame.
+        override fun onFrameCaptured(frame: VideoFrame) =
+            target.onFrameCaptured(VideoFrame(frame.buffer, frame.rotation, System.nanoTime()))
+    }
+
     private open inner class SimpleSdpObserver(
         private val id: String,
         private val step: String,
@@ -205,7 +219,7 @@ class ScreenStreamer(
         override fun onConnectionChange(state: PeerConnection.PeerConnectionState) {
             Log.i(TAG, "viewer connection: $state")
             when (state) {
-                PeerConnection.PeerConnectionState.CONNECTED -> onPeer(id) { refreshCapture() }
+                PeerConnection.PeerConnectionState.CONNECTED -> onPeer(id) { repeatFrame() }
                 PeerConnection.PeerConnectionState.FAILED -> events.onViewerFailed(id)
                 else -> Unit
             }

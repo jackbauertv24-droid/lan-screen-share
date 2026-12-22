@@ -48,6 +48,15 @@ async function rotate(quarter) {
   }, 20000);
 }
 const frames = (page) => page.evaluate(() => document.getElementById('video').getVideoPlaybackQuality().totalVideoFrames);
+// A small copy of the picture, to tell new content from a repeated frame.
+const picture = (page) => page.evaluate(() => {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 32;
+  const context = canvas.getContext('2d');
+  context.drawImage(video, 0, 0, 32, 32);
+  return [...context.getImageData(0, 0, 32, 32).data];
+});
+const difference = (a, b) => a.reduce((sum, value, i) => sum + Math.abs(value - b[i]), 0) / a.length;
 const state = (page) => page.evaluate(() => document.body.dataset.state);
 const message = (page) => page.textContent('#message');
 
@@ -105,8 +114,11 @@ try {
   assert.ok(colours > 10, `picture has content, got ${colours} colours`);
 
   step('still connected after 40 quiet seconds');
+  const quiet = await frames(page);
   await sleep(40000);
   assert.equal(await state(page), 'playing');
+  const repeated = await frames(page) - quiet;
+  assert.ok(repeated >= 20, `a static screen must keep sending frames, got ${repeated} in 40 s`);
 
   step('rotation is followed');
   await rotate(1);
@@ -116,9 +128,9 @@ try {
   await until('portrait video', () => page.evaluate(() => video.videoWidth < video.videoHeight));
 
   step('sharing continues with the app in the background');
-  const before = await frames(page);
+  const before = await picture(page);
   sh('input keyevent KEYCODE_HOME');
-  await until('new frames', async () => (await frames(page)) > before);
+  await until('the home screen in the video', async () => difference(before, await picture(page)) > 5);
   sh(`am start -W -n ${PKG}/.MainActivity`);
 
   step('the phone can remove a viewer');
@@ -126,11 +138,21 @@ try {
   await until('removal', async () => (await message(page)).includes('disconnected this viewer'));
   assert.equal(await page.evaluate(() => video.srcObject), null);
 
+  const reconnect = async () => {
+    await page.click('#connect');
+    await until('another request', () => page.textContent('#pin'));
+    await tap('Allow');
+    await until('video again', async () => (await state(page)) === 'playing');
+  };
+  step('reconnecting always brings the picture back');
+  for (let round = 0; round < 3; round++) {
+    await reconnect();
+    await tap('Disconnect');
+    await until('removal', async () => (await message(page)).includes('disconnected this viewer'));
+  }
+
   step('stopping closes everything');
-  await page.click('#connect');
-  await until('second request', () => page.textContent('#pin'));
-  await tap('Allow');
-  await until('video again', async () => (await state(page)) === 'playing');
+  await reconnect();
   await tap('Stop sharing');
   await until('goodbye', async () => (await message(page)).includes('stopped sharing'));
   await onPhone('idle screen', (t) => t === 'Start sharing');
