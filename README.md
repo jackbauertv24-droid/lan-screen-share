@@ -60,3 +60,7 @@ Everything is built and tested by [GitHub Actions](.github/workflows/ci.yml); no
 
 Third-party libraries: [WebRTC](https://github.com/webrtc-sdk/android) (BSD-3-Clause),
 [ZXing](https://github.com/zxing/zxing), AndroidX, Jetpack Compose and Kotlin (Apache-2.0).
+
+## License
+
+[MIT](LICENSE)
