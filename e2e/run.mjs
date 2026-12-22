@@ -37,6 +37,16 @@ async function tap(text) {
   const node = await onPhone(text, (t) => t === text);
   sh(`input tap ${node.x} ${node.y}`);
 }
+async function rotate(quarter) {
+  // The subcommand was renamed after Android 10.
+  sh(`wm user-rotation lock ${quarter} || wm set-user-rotation lock ${quarter} || true`);
+  sh(`settings put system accelerometer_rotation 0; settings put system user_rotation ${quarter}`);
+  await until(`phone rotation ${quarter}`, () => {
+    sh('screencap -p /sdcard/r.png');
+    const header = Buffer.from(sh('head -c 24 /sdcard/r.png | base64').trim(), 'base64');
+    return (header.readUInt32BE(16) > header.readUInt32BE(20)) === (quarter === 1);
+  }, 20000);
+}
 const frames = (page) => page.evaluate(() => document.getElementById('video').getVideoPlaybackQuality().totalVideoFrames);
 const state = (page) => page.evaluate(() => document.body.dataset.state);
 const message = (page) => page.textContent('#message');
@@ -47,7 +57,7 @@ try {
   adb('install', '-r', '-g', 'app/build/outputs/apk/debug/app-debug.apk');
   // Pre-grants the system capture dialog, which differs between Android versions.
   sh(`appops set ${PKG} PROJECT_MEDIA allow`);
-  sh('settings put system accelerometer_rotation 0; settings put system user_rotation 0');
+  await rotate(0);
   adb('logcat', '-c');
   sh(`am start -W -n ${PKG}/.MainActivity`);
 
@@ -77,6 +87,8 @@ try {
   assert.equal(await state(page), 'waiting');
   assert.equal(await page.evaluate(() => document.getElementById('video').srcObject), null);
 
+  assert.ok(sh('dumpsys media_projection').includes(PKG), 'capture is visible to dumpsys');
+
   step('approve, then video plays');
   await tap('Allow');
   await until('video', async () => (await state(page)) === 'playing');
@@ -97,10 +109,10 @@ try {
   assert.equal(await state(page), 'playing');
 
   step('rotation is followed');
-  sh('settings put system user_rotation 1');
+  await rotate(1);
   await until('landscape video', () => page.evaluate(() => video.videoWidth > video.videoHeight));
   await page.screenshot({ path: `${OUT}landscape.png` });
-  sh('settings put system user_rotation 0');
+  await rotate(0);
   await until('portrait video', () => page.evaluate(() => video.videoWidth < video.videoHeight));
 
   step('sharing continues with the app in the background');
@@ -127,6 +139,7 @@ try {
     .filter((line) => line.includes('NotificationRecord(') && line.includes(`pkg=${PKG}`));
   assert.deepEqual(left, [], 'no notification may outlive the session');
   await assert.rejects(fetch(base), 'port must be closed');
+  assert.ok(!sh('dumpsys media_projection').includes(PKG), 'Android must report that capture ended');
 
   step('sharing can start again');
   await tap('Start sharing');

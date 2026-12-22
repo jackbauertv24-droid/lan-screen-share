@@ -76,14 +76,17 @@ class ShareSession(
     fun disconnect(id: String) = worker.execute { hub.disconnect(id, "removed") }
     fun resize(size: CaptureSize) = worker.execute { streamer.resize(size) }
 
-    fun stop() {
-        worker.execute {
+    fun stop() = worker.execute {
+        try {
             hub.closeAll("stopped")
             server?.stop()
             server = null
             streamer.release()
+        } finally {
+            // Must happen in here: shutting down from outside would discard this very task,
+            // because a scheduled executor counts everything still queued as "delayed".
+            worker.shutdown()
         }
-        worker.shutdown()
     }
 
     /** Moves the server when the phone changes network. Screen capture carries on meanwhile. */
